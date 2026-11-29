@@ -796,6 +796,14 @@
             box-shadow: 0 4px 10px rgba(5, 150, 105, 0.3);
         }
 
+        .zone-pick-btn.occupied {
+            background: var(--red-50);
+            border-color: #fca5a5;
+            color: var(--red-700);
+            cursor: not-allowed;
+            opacity: 0.85;
+        }
+
         .input-group {
             margin-bottom: 12px;
         }
@@ -2055,13 +2063,41 @@
                 }
             }
 
+
+            function getZoneOccupiedWorker(zoneId) {
+                var z = null;
+                for (var i = 0; i < state.zones.length; i++) {
+                    if (state.zones[i].id === zoneId) { z = state.zones[i]; break; }
+                }
+                if (!z || !z.worker || !z.worker.name) return null;
+                if (z.worker.shiftEndTime && Date.now() >= z.worker.shiftEndTime) {
+                    return null;
+                }
+                return z.worker;
+            }
+
             function renderWorkerZonePicker() {
                 var container = document.getElementById('worker-zone-grid');
                 var currentId = parseInt(document.getElementById('worker-zone-id').value, 10) || 1;
+                var currentOcc = getZoneOccupiedWorker(currentId);
+                if (currentOcc) {
+                    for (var k = 1; k <= 12; k++) {
+                        if (!getZoneOccupiedWorker(k)) {
+                            currentId = k;
+                            document.getElementById('worker-zone-id').value = k;
+                            break;
+                        }
+                    }
+                }
                 var html = '';
                 for (var i = 1; i <= 12; i++) {
-                    var cls = (i === currentId) ? 'zone-pick-btn selected' : 'zone-pick-btn';
-                    html += '<button type="button" class="' + cls + '" onclick="pickWorkerZone(' + i + ')">زونة ' + i + '</button>';
+                    var occ = getZoneOccupiedWorker(i);
+                    if (occ) {
+                        html += '<button type="button" class="zone-pick-btn occupied" disabled title="مشغولة بواسطة ' + escapeHtml(occ.name) + '">زونة ' + i + ' 🔒</button>';
+                    } else {
+                        var cls = (i === currentId) ? 'zone-pick-btn selected' : 'zone-pick-btn';
+                        html += '<button type="button" class="' + cls + '" onclick="pickWorkerZone(' + i + ')">زونة ' + i + '</button>';
+                    }
                 }
                 container.innerHTML = html;
             }
@@ -2192,6 +2228,11 @@
             };
 
             window.pickWorkerZone = function (num) {
+                var occ = getZoneOccupiedWorker(num);
+                if (occ) {
+                    showToast('زونة ' + num + ' مشغولة حالياً بالعامل (' + occ.name + ') حتى انتهاء الشيفت أو إخلائه.', true);
+                    return;
+                }
                 document.getElementById('worker-zone-id').value = num;
                 renderWorkerZonePicker();
             };
@@ -2226,13 +2267,22 @@
 
                 saveActiveShift(zoneId, name, phone);
 
+                var occWorker = getZoneOccupiedWorker(zoneId);
+                if (occWorker) {
+                    showToast('عذراً، زونة ' + zoneId + ' محجوزة حالياً لـ (' + occWorker.name + ') طوال فترة الشيفت.', true);
+                    renderWorkerZonePicker();
+                    return;
+                }
+
                 var timeStr = formatCurrentTime();
+                var shiftEnd = Date.now() + SHIFT_DURATION_MS;
                 for (var i = 0; i < state.zones.length; i++) {
                     if (state.zones[i].id === zoneId) {
                         state.zones[i].worker = {
                             name: name,
                             phone: phone,
-                            lastCheckIn: timeStr
+                            lastCheckIn: timeStr,
+                            shiftEndTime: shiftEnd
                         };
                         break;
                     }
