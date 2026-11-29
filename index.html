@@ -1696,6 +1696,7 @@
                             if (serializedCloud !== serializedCurrent) {
                                 state.zones = cloudData;
                                 saveZonesLocalOnly();
+                                enforceEngineerEvictionOnActiveShift();
                                 render();
                             }
                             setCloudStatus('متصل بالسحابة لحظياً');
@@ -1783,7 +1784,48 @@
                 }
             }
 
+
+            var lastEvictedNotifyKey = '';
+            function enforceEngineerEvictionOnActiveShift() {
+                var activeShift = getValidActiveShift();
+                if (!activeShift) return false;
+
+                var matchedZone = null;
+                for (var i = 0; i < state.zones.length; i++) {
+                    if (state.zones[i].id === activeShift.zoneId) {
+                        matchedZone = state.zones[i];
+                        break;
+                    }
+                }
+
+                var isEvicted = !matchedZone ||
+                    !matchedZone.worker ||
+                    !matchedZone.worker.name ||
+                    String(matchedZone.worker.phone || '').trim() !== String(activeShift.workerPhone || '').trim();
+
+                if (isEvicted) {
+                    try {
+                        localStorage.removeItem(ACTIVE_SHIFT_KEY);
+                    } catch (e) {}
+                    clearInterval(shiftCountdownInterval);
+                    state.activeWorkerSession = {
+                        zoneId: activeShift.zoneId || 1,
+                        name: '',
+                        phone: ''
+                    };
+                    state.workerStep = 'login';
+                    var notifyKey = activeShift.zoneId + '_' + activeShift.startTime;
+                    if (lastEvictedNotifyKey !== notifyKey) {
+                        lastEvictedNotifyKey = notifyKey;
+                        showToast('تم إخلاؤك من الزونة بواسطة المهندس.', true);
+                    }
+                    return true;
+                }
+                return false;
+            }
+
             function renderWorkerPages() {
+                enforceEngineerEvictionOnActiveShift();
                 var loginPage = document.getElementById('worker-login-page');
                 var reportPage = document.getElementById('worker-report-page');
                 var successCard = document.getElementById('worker-success-card');
