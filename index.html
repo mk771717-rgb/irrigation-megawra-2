@@ -259,8 +259,12 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;back
 </div>
 <div id="issue-report-panel" class="issue-report-panel hidden">
 <div class="mic-box">
-<p style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">لو مش بتعرف تكتب، اضغط على الزر الأحمر واشرح المشكلة بصوتك:</p>
-<div id="rec-state-idle"><button type="button" class="record-big-btn" onclick="startVoiceRecording()"><span>🎤 اضغط للتسجيل الصوتي للمشكلة</span></button></div>
+<p style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">لو مش بتعرف تكتب، اضغط على الزر الأحمر واشرح المشكلة بصوتك (أو استخدم مايك الكيبورد في خانة الكتابة):</p>
+<input type="file" id="native-audio-fallback-input" accept="audio/*" capture="microphone" class="hidden" onchange="handleNativeAudioFileSelect(event)">
+<div id="rec-state-idle">
+<button type="button" class="record-big-btn" onclick="startVoiceRecording()"><span>🎤 اضغط للتسجيل الصوتي للمشكلة</span></button>
+<button type="button" onclick="openNativeAudioRecorderFallback()" style="margin-top:7px;width:100%;padding:9px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">🎙️ فتح مسجل الصوت الأصلي للموبايل مباشرة</button>
+</div>
 <div id="rec-state-recording" class="hidden">
 <div style="font-weight:900;color:#dc2626;font-size:14px">🔴 جاري التسجيل... اتكلم دلوقتي</div>
 <div id="rec-timer-display" class="rec-timer-badge">00:00</div>
@@ -269,14 +273,14 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;back
 </div>
 <div id="rec-state-preview" class="hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-<span style="font-size:12px;font-weight:900;color:#047857">✅ تم تسجيل صوتك بنجاح</span>
+<span id="audio-saved-caption" style="font-size:12px;font-weight:900;color:#047857">✅ تم تسجيل صوتك بنجاح</span>
 <button type="button" onclick="resetVoiceRecording()" style="background:none;border:none;color:#dc2626;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">🗑️ مسح وإعادة</button>
 </div>
 <audio id="worker-audio-preview" controls style="width:100%;height:38px"></audio>
 </div>
 </div>
 <div class="input-group" style="margin-bottom:0">
-<label class="input-label" for="worker-issue-text">أو اكتب وصف المشكلة هنا (اختياري):</label>
+<label class="input-label" for="worker-issue-text">أو اكتب وصف المشكلة هنا (يمكنك الضغط على زر المايك في لوحة مفاتيح الموبايل):</label>
 <textarea id="worker-issue-text" class="text-input" rows="2" placeholder="مثال: كسر في ماسورة فرعية أو محبس لا يفتح..."></textarea>
 </div>
 </div>
@@ -485,15 +489,27 @@ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){if(lb)lb
 try{speechRecognizer=new SR();speechRecognizer.lang='ar-EG';speechRecognizer.continuous=true;speechRecognizer.interimResults=true;speechRecognizer.onresult=function(ev){var ft='',it='';for(var i=0;i<ev.results.length;i++){var r=ev.results[i],tx=(r[0]&&r[0].transcript)?r[0].transcript:'';if(r.isFinal)ft+=tx+' ';else it+=tx}speechTranscriptBuffer=ft.trim();var cb=(ft+it).trim();if(lb&&cb)lb.textContent='الكلام المسموع: '+cb;var ii=document.getElementById('worker-issue-text');if(ii&&cb)ii.value=cb};speechRecognizer.onerror=function(){};speechRecognizer.start()}catch(e){speechRecognizer=null}
 }
 function stopSpeechToTextHelper(){if(speechRecognizer){try{speechRecognizer.onresult=null;speechRecognizer.onerror=null;speechRecognizer.stop()}catch(e){}speechRecognizer=null}}
+window.openNativeAudioRecorderFallback=function(){
+var fi=document.getElementById('native-audio-fallback-input');
+if(!fi){showToast('تعذر فتح مسجل الصوت على هذا الجهاز.',true);return}
+fi.value='';fi.click();
+};
+window.handleNativeAudioFileSelect=function(ev){
+var fl=ev&&ev.target&&ev.target.files?ev.target.files[0]:null;
+if(!fl)return;
+var rd=new FileReader();
+rd.onloadend=function(){state.recordedAudioData=rd.result;showAudioPreview(state.recordedAudioData,'✅ تم إرفاق المقطع الصوتي من الموبايل بنجاح');showToast('تم إرفاق المقطع الصوتي؛ اضغط إرسال التقرير الآن.',false)};
+rd.readAsDataURL(fl);
+};
 window.startVoiceRecording=function(){
 audioChunks=[];state.recordedAudioData=null;recSeconds=0;
-if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){showToast('المتصفح لا يدعم تسجيل الصوت هنا؛ تأكد من السماح بالميكروفون.',true);return}
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){window.openNativeAudioRecorderFallback();return}
 navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
 var op={};if(typeof MediaRecorder.isTypeSupported==='function'){if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))op.mimeType='audio/webm;codecs=opus';else if(MediaRecorder.isTypeSupported('audio/webm'))op.mimeType='audio/webm';else if(MediaRecorder.isTypeSupported('audio/mp4'))op.mimeType='audio/mp4'}
 mediaRecorder=new MediaRecorder(st,op);mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size>0)audioChunks.push(e.data)};
-mediaRecorder.onstop=function(){stopSpeechToTextHelper();var mt=(mediaRecorder&&mediaRecorder.mimeType)||(audioChunks[0]&&audioChunks[0].type)||'audio/webm',bl=new Blob(audioChunks,{type:mt}),rd=new FileReader();rd.onloadend=function(){state.recordedAudioData=rd.result;showAudioPreview(state.recordedAudioData)};rd.readAsDataURL(bl);st.getTracks().forEach(function(t){t.stop()})};
+mediaRecorder.onstop=function(){stopSpeechToTextHelper();var mt=(mediaRecorder&&mediaRecorder.mimeType)||(audioChunks[0]&&audioChunks[0].type)||'audio/webm',bl=new Blob(audioChunks,{type:mt}),rd=new FileReader();rd.onloadend=function(){state.recordedAudioData=rd.result;showAudioPreview(state.recordedAudioData,'✅ تم تسجيل صوتك بنجاح')};rd.readAsDataURL(bl);st.getTracks().forEach(function(t){t.stop()})};
 mediaRecorder.start();startSpeechToTextHelper();activateRecordingTimerUI();
-}).catch(function(){stopSpeechToTextHelper();showToast('تعذر الوصول للميكروفون؛ وافق على إذن الميكروفون من إعدادات التطبيق.',true)});
+}).catch(function(){stopSpeechToTextHelper();window.openNativeAudioRecorderFallback()});
 };
 function activateRecordingTimerUI(){
 document.getElementById('rec-state-idle').classList.add('hidden');document.getElementById('rec-state-preview').classList.add('hidden');document.getElementById('rec-state-recording').classList.remove('hidden');
@@ -501,8 +517,11 @@ var te=document.getElementById('rec-timer-display');te.textContent='00:00';clear
 recTimerId=setInterval(function(){recSeconds++;te.textContent=padTwo(Math.floor(recSeconds/60))+':'+padTwo(recSeconds%60);if(recSeconds>=45)window.stopVoiceRecording()},1000);
 }
 window.stopVoiceRecording=function(){clearInterval(recTimerId);stopSpeechToTextHelper();if(mediaRecorder&&mediaRecorder.state==='recording')mediaRecorder.stop()};
-function showAudioPreview(s){document.getElementById('rec-state-idle').classList.add('hidden');document.getElementById('rec-state-recording').classList.add('hidden');document.getElementById('rec-state-preview').classList.remove('hidden');document.getElementById('worker-audio-preview').src=s}
-window.resetVoiceRecording=function(){clearInterval(recTimerId);stopSpeechToTextHelper();state.recordedAudioData=null;audioChunks=[];var lb=document.getElementById('live-speech-preview');if(lb)lb.textContent='';document.getElementById('worker-audio-preview').src='';document.getElementById('rec-state-recording').classList.add('hidden');document.getElementById('rec-state-preview').classList.add('hidden');document.getElementById('rec-state-idle').classList.remove('hidden')};
+function showAudioPreview(s,cap){
+var ce=document.getElementById('audio-saved-caption');if(ce&&cap)ce.textContent=cap;
+document.getElementById('rec-state-idle').classList.add('hidden');document.getElementById('rec-state-recording').classList.add('hidden');document.getElementById('rec-state-preview').classList.remove('hidden');document.getElementById('worker-audio-preview').src=s
+}
+window.resetVoiceRecording=function(){clearInterval(recTimerId);stopSpeechToTextHelper();state.recordedAudioData=null;audioChunks=[];var fi=document.getElementById('native-audio-fallback-input');if(fi)fi.value='';var lb=document.getElementById('live-speech-preview');if(lb)lb.textContent='';document.getElementById('worker-audio-preview').src='';document.getElementById('rec-state-recording').classList.add('hidden');document.getElementById('rec-state-preview').classList.add('hidden');document.getElementById('rec-state-idle').classList.remove('hidden')};
 window.submitWorkerReport=function(e){
 e.preventDefault();var zId=state.activeWorkerSession.zoneId,nm=state.activeWorkerSession.name,ph=state.activeWorkerSession.phone,ds=document.getElementById('worker-issue-text').value.trim();
 if(state.workerReportMode==='issue'&&!ds&&!state.recordedAudioData){showToast('من فضلك سجل ريكورد بالمشكلة أو اكتبها للمهندس',true);return}
