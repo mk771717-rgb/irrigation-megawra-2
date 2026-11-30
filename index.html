@@ -118,6 +118,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;back
 .stop-rec-btn{width:100%;padding:12px;border-radius:11px;border:none;background:var(--slate-900);color:#fff;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer;margin-top:8px}
 .rec-timer-badge{display:inline-block;background:var(--red-100);color:var(--red-700);font-weight:900;padding:4px 10px;border-radius:999px;font-size:14px;margin-top:5px}
 .submit-report-btn{width:100%;padding:15px;border-radius:14px;border:none;background:var(--emerald-600);color:#fff;font-family:inherit;font-weight:900;font-size:16px;cursor:pointer;margin-top:6px}
+.success-back-btn{width:100%;padding:13px;border-radius:14px;border:2px solid var(--slate-200);background:var(--slate-100);color:var(--slate-800);font-family:inherit;font-weight:900;font-size:14px;cursor:pointer}
 .success-card{background:#fff;border:2px solid var(--emerald-500);border-radius:18px;padding:24px 16px;text-align:center}
 .success-emoji{font-size:48px;margin-bottom:10px;display:block}
 .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}
@@ -294,7 +295,10 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;back
 <h2 style="font-size:19px;font-weight:900;color:#0f172a;margin-bottom:6px">تم إرسال تقريرك بنجاح!</h2>
 <p id="worker-success-text" style="font-size:13px;font-weight:700;color:#475569;margin-bottom:12px">وصل تقريرك للمهندس فوراً. الله ينور عليك!</p>
 <div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:9px 12px;border-radius:11px;font-size:12px;font-weight:800;margin-bottom:14px">🔒 زونتك مقفولة لنهاية الشيفت (<span id="success-shift-timer" class="shift-timer-mono">08:00:00</span>)</div>
-<div style="display:flex;flex-direction:column;gap:8px"><button type="button" class="submit-report-btn" style="margin-top:0;font-size:14px" onclick="sendAnotherReportSameZone()">إرسال بلاغ آخر لنفس الزونة</button></div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<button type="button" class="submit-report-btn" style="margin-top:0;font-size:14px" onclick="sendAnotherReportSameZone()">إرسال بلاغ آخر لنفس الزونة</button>
+<button type="button" class="success-back-btn" onclick="backToReportScreenFromSuccess()">← رجوع</button>
+</div>
 </div>
 </section>
 </main>
@@ -542,6 +546,7 @@ saveZones();var st=document.getElementById('worker-success-text');st.textContent
 state.workerStep='success';renderWorkerPages();window.scrollTo(0,0);
 };
 window.sendAnotherReportSameZone=function(){document.getElementById('worker-issue-text').value='';window.setWorkerReportMode('ok');window.resetVoiceRecording();state.workerStep='report';renderWorkerPages();window.scrollTo(0,0)};
+window.backToReportScreenFromSuccess=function(){state.workerStep='report';renderWorkerPages();window.scrollTo(0,0)};
 window.resetDemoData=function(){if(isAssistantEngMode())return;state.zones=buildInitialDemoZones();saveZones();render();showToast('تمت استعادة البيانات التجريبية للـ 12 زونة.',false)};
 window.clearAllZones=function(){if(isAssistantEngMode())return;var em=[];for(var i=1;i<=12;i++)em.push({id:i,name:'زونة '+i,worker:null,issues:[]});state.zones=em;saveZones();render();showToast('تم تصفير جميع الزونات الـ 12.',false)};
 function formatEgyptianWhatsApp(p){if(!p)return'';var d=String(p).replace(/\D/g,'');if(d.indexOf('0')===0&&d.length===11)return'2'+d;if(d.indexOf('20')===0)return d;return'2'+d}
