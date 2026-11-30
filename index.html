@@ -10,6 +10,7 @@
 html,body{width:100%;min-height:100%;overflow-x:hidden;overflow-y:auto}
 body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;background-color:var(--bg-page);color:var(--slate-800);line-height:1.45;display:block}
 .hidden{display:none!important}
+.offscreen-file-input{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0}
 .app-header{background-color:var(--slate-900);color:#fff;position:sticky;top:0;z-index:50;box-shadow:0 4px 14px rgba(15,23,42,.18)}
 .worker-header{background:linear-gradient(135deg,var(--emerald-700),var(--emerald-600))}
 .preview-banner{background-color:var(--amber-500);color:var(--slate-900);padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:12px;border-bottom:1px solid rgba(0,0,0,.12)}
@@ -260,7 +261,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;back
 <div id="issue-report-panel" class="issue-report-panel hidden">
 <div class="mic-box">
 <p style="font-size:12px;font-weight:800;color:#475569;margin-bottom:8px">لو مش بتعرف تكتب، اضغط على الزر الأحمر واشرح المشكلة بصوتك (أو استخدم مايك الكيبورد في خانة الكتابة):</p>
-<input type="file" id="native-audio-fallback-input" accept="audio/*" capture="microphone" class="hidden" onchange="handleNativeAudioFileSelect(event)">
+<input type="file" id="native-audio-fallback-input" accept="audio/*" class="offscreen-file-input" onchange="handleNativeAudioFileSelect(event)">
 <div id="rec-state-idle">
 <button type="button" class="record-big-btn" onclick="startVoiceRecording()"><span>🎤 اضغط للتسجيل الصوتي للمشكلة</span></button>
 <button type="button" onclick="openNativeAudioRecorderFallback()" style="margin-top:7px;width:100%;padding:9px 10px;border-radius:10px;border:1px solid #fecaca;background:#fff5f5;color:#b91c1c;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">🎙️ فتح مسجل الصوت الأصلي للموبايل مباشرة</button>
@@ -492,7 +493,8 @@ function stopSpeechToTextHelper(){if(speechRecognizer){try{speechRecognizer.onre
 window.openNativeAudioRecorderFallback=function(){
 var fi=document.getElementById('native-audio-fallback-input');
 if(!fi){showToast('تعذر فتح مسجل الصوت على هذا الجهاز.',true);return}
-fi.value='';fi.click();
+showToast('جاري فتح مسجل الصوت / الملفات الصوتية...',false);
+try{fi.value='';fi.click()}catch(e){showToast('لم يفتح مسجل الصوت تلقائياً؛ استخدم مايك الكيبورد أو اكتب العطل.',true)}
 };
 window.handleNativeAudioFileSelect=function(ev){
 var fl=ev&&ev.target&&ev.target.files?ev.target.files[0]:null;
@@ -503,13 +505,15 @@ rd.readAsDataURL(fl);
 };
 window.startVoiceRecording=function(){
 audioChunks=[];state.recordedAudioData=null;recSeconds=0;
-if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){window.openNativeAudioRecorderFallback();return}
+if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'||typeof MediaRecorder==='undefined'){window.openNativeAudioRecorderFallback();return}
+try{
 navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
 var op={};if(typeof MediaRecorder.isTypeSupported==='function'){if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))op.mimeType='audio/webm;codecs=opus';else if(MediaRecorder.isTypeSupported('audio/webm'))op.mimeType='audio/webm';else if(MediaRecorder.isTypeSupported('audio/mp4'))op.mimeType='audio/mp4'}
 mediaRecorder=new MediaRecorder(st,op);mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size>0)audioChunks.push(e.data)};
 mediaRecorder.onstop=function(){stopSpeechToTextHelper();var mt=(mediaRecorder&&mediaRecorder.mimeType)||(audioChunks[0]&&audioChunks[0].type)||'audio/webm',bl=new Blob(audioChunks,{type:mt}),rd=new FileReader();rd.onloadend=function(){state.recordedAudioData=rd.result;showAudioPreview(state.recordedAudioData,'✅ تم تسجيل صوتك بنجاح')};rd.readAsDataURL(bl);st.getTracks().forEach(function(t){t.stop()})};
 mediaRecorder.start();startSpeechToTextHelper();activateRecordingTimerUI();
 }).catch(function(){stopSpeechToTextHelper();window.openNativeAudioRecorderFallback()});
+}catch(e){stopSpeechToTextHelper();window.openNativeAudioRecorderFallback()}
 };
 function activateRecordingTimerUI(){
 document.getElementById('rec-state-idle').classList.add('hidden');document.getElementById('rec-state-preview').classList.add('hidden');document.getElementById('rec-state-recording').classList.remove('hidden');
